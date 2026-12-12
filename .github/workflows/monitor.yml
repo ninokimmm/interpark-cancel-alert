@@ -2,6 +2,11 @@ name: ticket-monitor
 
 on:
   workflow_dispatch:
+    inputs:
+      send_startup_status:
+        description: "Send the initial seat lookup to Telegram"
+        type: boolean
+        default: false
   schedule:
     # GitHub Actions 잡은 최대 6시간 → 5시간마다 새 잡을 띄워 이어받는다.
     # (크론은 정시 부하를 피하려고 :17분에 실행. 지연/누락될 수 있어
@@ -10,6 +15,10 @@ on:
 
 permissions:
   actions: write
+  contents: read
+
+env:
+  MONITOR_UNTIL: "2026-12-20T17:00:00+09:00"
 
 # 새 잡이 뜨면 기존 잡을 취소해서 항상 1개만 돌게 한다
 concurrency:
@@ -27,14 +36,17 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GOODS_CODE: "26016335"
+          GOODS_NAME: "2026 DAY6 Special Concert ‘The Present’"
+          PLAY_SEQS: "003"
+          PLAY_SEQ_LABELS: '{"003":"12/20(일) 오후 5시"}'
           MAX_RUNTIME_MIN: "350"
           # 10초 폴링이 인터파크 WAF의 데이터센터 IP 차단을 유발했었음.
           # 평상시 30초, 연속 실패 시 5분 간격 백오프로 자동 전환(monitor.py)
           POLL_INTERVAL: "30"
           BACKOFF_INTERVAL: "300"
           HEARTBEAT_HOURS: "0"
-          # 취소표 알림만 받기 위해 잡 교체 시 시작 알림도 끔
-          STARTUP_NOTIFY: "0"
+          STARTUP_NOTIFY: ${{ github.event_name == 'workflow_dispatch' && inputs.send_startup_status && '1' || '0' }}
           # 차단이 길어지면 5시간마다 잡이 바뀔 때마다 ⚠️ 경고가 반복 발송됨 → 끔
           FAILURE_ALERT_AFTER: "0"
         run: python3 monitor.py
@@ -45,4 +57,7 @@ jobs:
         if: success()
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run monitor.yml --ref "${{ github.ref_name }}" -R "${{ github.repository }}"
+        run: |
+          if (( $(date +%s) < $(date -d "$MONITOR_UNTIL" +%s) )); then
+            gh workflow run monitor.yml --ref "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY"
+          fi
