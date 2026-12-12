@@ -54,6 +54,7 @@ CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 API_URL = "https://nol.yanolja.com/ticket/products/api/remaining-seats"
 BOOKING_URL = f"https://nol.yanolja.com/ticket/products/{GOODS_CODE}"
 MONITOR_UNTIL = os.environ.get("MONITOR_UNTIL", "")
+SEAT_GRADE = os.environ.get("SEAT_GRADE", "")
 
 HEADERS = {
     "User-Agent": (
@@ -100,6 +101,8 @@ def fetch_remain(play_seq: str):
     seats = data.get("remainSeat")
     if not isinstance(seats, list):
         raise ValueError("NOL 응답에 잔여석 목록이 없습니다.")
+    if SEAT_GRADE:
+        seats = [seat for seat in seats if seat.get("seatGrade") == SEAT_GRADE]
     return seats
 
 
