@@ -42,8 +42,8 @@ jobs:
           PLAY_SEQ_LABELS: '{"003":"12/20(일) 오후 5시"}'
           MAX_RUNTIME_MIN: "350"
           # 10초 폴링이 인터파크 WAF의 데이터센터 IP 차단을 유발했었음.
-          # 평상시 30초, 연속 실패 시 5분 간격 백오프로 자동 전환(monitor.py)
-          POLL_INTERVAL: "30"
+          # 평상시 11초, 연속 실패 시 5분 간격으로 전환
+          POLL_INTERVAL: "11"
           BACKOFF_INTERVAL: "300"
           HEARTBEAT_HOURS: "0"
           STARTUP_NOTIFY: ${{ github.event_name == 'workflow_dispatch' && inputs.send_startup_status && '1' || '0' }}
