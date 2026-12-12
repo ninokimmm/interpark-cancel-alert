@@ -51,8 +51,9 @@ STARTUP_NOTIFY = os.environ.get("STARTUP_NOTIFY", "1") == "1"
 BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 
-API_URL = "https://api-ticketfront.interpark.com/v1/goods/{goods}/playSeq/PlaySeq/{seq}/REMAINSEAT"
-BOOKING_URL = f"https://tickets.interpark.com/goods/{GOODS_CODE}"
+API_URL = "https://nol.yanolja.com/ticket/products/api/remaining-seats"
+BOOKING_URL = f"https://nol.yanolja.com/ticket/products/{GOODS_CODE}"
+MONITOR_UNTIL = os.environ.get("MONITOR_UNTIL", "")
 
 HEADERS = {
     "User-Agent": (
@@ -91,11 +92,15 @@ def send_telegram(text: str) -> bool:
 
 def fetch_remain(play_seq: str):
     """회차별 잔여좌석 리스트를 반환. [{seatGradeName, remainCnt, ...}, ...]"""
-    url = API_URL.format(goods=GOODS_CODE, seq=play_seq)
+    query = urllib.parse.urlencode({"goodsCode": GOODS_CODE, "playSeq": play_seq})
+    url = f"{API_URL}?{query}"
     req = urllib.request.Request(url, headers=HEADERS)
     with urllib.request.urlopen(req, timeout=15) as resp:
         data = json.loads(resp.read())
-    return (data.get("data") or {}).get("remainSeat") or []
+    seats = data.get("remainSeat")
+    if not isinstance(seats, list):
+        raise ValueError("NOL 응답에 잔여석 목록이 없습니다.")
+    return seats
 
 
 def seat_label(play_seq: str) -> str:
@@ -103,6 +108,9 @@ def seat_label(play_seq: str) -> str:
 
 
 def main() -> int:
+    monitor_until = datetime.fromisoformat(MONITOR_UNTIL) if MONITOR_UNTIL else None
+    if monitor_until and datetime.now(KST) >= monitor_until:
+        return 0
     if not BOT_TOKEN or not CHAT_ID:
         log("TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID 환경변수가 필요합니다.")
         return 1
@@ -142,6 +150,9 @@ def main() -> int:
         )
 
     while True:
+        if monitor_until and datetime.now(KST) >= monitor_until:
+            log("공연 시작 시각에 도달해 감시를 종료합니다.")
+            return 0
         if deadline and time.monotonic() >= deadline:
             log(f"MAX_RUNTIME_MIN({MAX_RUNTIME_MIN:.0f}분) 도달, 정상 종료")
             return 0
