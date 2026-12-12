@@ -1,0 +1,51 @@
+name: Telegram setup
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  find-chat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+    steps:
+      - name: Find the private chat and encrypt its ID
+        shell: bash
+        run: |
+          cat > public.pem <<'KEY'
+          -----BEGIN PUBLIC KEY-----
+          MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyJzdniLIpkYNiogaCLx9
+          dI7xJIQHtm0g5pp9KdlZk/+ObQXSQEiaqKNsH3oCSlVhpDj6HvkHuHhliGZVe0rj
+          lINGKLm6xY3FnrwPH8EDaEViUuOPF0Lu7bEJANiKG4ZFdNRHSttHOoPmT8hr8dKK
+          Eg5iob9j9xPPGjm7epvdGqJxwVr1KUBoUVfzoRa4A3k1K0phMir+6E8fDXMPUkrA
+          4lz56Q3BAYfzcgKbZQNLXOnCAlL0j4ZoCLIdTBsx5ZiXx4azcCsKtnSRIi0GynqN
+          8vPbyz0SeweAYmYSMHbHL56l9/cVZFSdf7PevRDbGHH5nEo94Go2ejWEX1aHqPZu
+          yQIDAQAB
+          -----END PUBLIC KEY-----
+          KEY
+          python3 - <<'PY' > chat-id.txt
+          import json
+          import os
+          import sys
+          import urllib.request
+
+          try:
+              url = 'https://api.telegram.org/bot' + os.environ['TELEGRAM_BOT_TOKEN'] + '/getUpdates'
+              with urllib.request.urlopen(url, timeout=15) as response:
+                  updates = json.load(response)['result']
+          except Exception:
+              sys.exit('Telegram lookup failed. Check the bot token.')
+          chats = {
+              message['chat']['id']
+              for update in updates
+              if (message := update.get('message'))
+              and message['chat']['type'] == 'private'
+              and message.get('text', '').split()[:1] == ['/start']
+          }
+          if len(chats) != 1:
+              sys.exit('Expected exactly one private /start message. Send /start again to your new bot.')
+          print(chats.pop())
+          PY
+          openssl pkeyutl -encrypt -pubin -inkey public.pem -pkeyopt rsa_padding_mode:oaep -in chat-id.txt -out chat-id.enc
+          base64 -w 44 chat-id.enc
+
