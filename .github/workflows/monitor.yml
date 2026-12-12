@@ -39,6 +39,7 @@ jobs:
           GOODS_CODE: "26016335"
           GOODS_NAME: "2026 DAY6 Special Concert ‘The Present’"
           PLAY_SEQS: "003"
+          SEAT_GRADE: "1"
           PLAY_SEQ_LABELS: '{"003":"12/20(일) 오후 5시"}'
           MAX_RUNTIME_MIN: "350"
           # 10초 폴링이 인터파크 WAF의 데이터센터 IP 차단을 유발했었음.
