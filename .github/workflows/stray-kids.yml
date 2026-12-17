@@ -1,6 +1,11 @@
 name: Stray Kids ticket monitor
 on:
   workflow_dispatch:
+    inputs:
+      send_startup_status:
+        description: Send the first seat lookup to the Stray Kids bot
+        type: boolean
+        default: false
   schedule:
     - cron: '23 */4 * * *'
 
@@ -32,7 +37,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Watch SR, R and S seats
         env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.STRAY_KIDS_TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GOODS_CODE: '26016788'
           GOODS_NAME: 'Stray Kids World Tour 〈RUN IT SEOUL SPECIAL〉 · 지정석'
@@ -41,7 +46,7 @@ jobs:
           POLL_INTERVAL: '11'
           BACKOFF_INTERVAL: '300'
           MAX_RUNTIME_MIN: '350'
-          STARTUP_NOTIFY: '0'
+          STARTUP_NOTIFY: ${{ github.event_name == 'workflow_dispatch' && inputs.send_startup_status && '1' || '0' }}
           FAILURE_ALERT_AFTER: '0'
         run: python3 monitor.py
       - name: Re-dispatch before the last booking deadline
