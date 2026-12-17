@@ -35,13 +35,14 @@ jobs:
       MONITOR_UNTIL: ${{ matrix.deadline }}
     steps:
       - uses: actions/checkout@v4
-      - name: Watch SR, R and S seats
+      - name: Watch SR seats
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.STRAY_KIDS_TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GOODS_CODE: '26016788'
           GOODS_NAME: 'Stray Kids World Tour 〈RUN IT SEOUL SPECIAL〉 · 지정석'
           PLAY_SEQS: ${{ matrix.sequence }}
+          SEAT_GRADE: '1'
           PLAY_SEQ_LABELS: ${{ format('{{"{0}":"{1}"}}', matrix.sequence, matrix.label) }}
           POLL_INTERVAL: '11'
           BACKOFF_INTERVAL: '300'
