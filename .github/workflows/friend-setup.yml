@@ -1,0 +1,52 @@
+name: Friend Telegram setup
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  find-chat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.FRIEND_STRAY_KIDS_TELEGRAM_BOT_TOKEN }}
+    steps:
+      - name: Find the private chat and encrypt its ID
+        shell: bash
+        run: |
+          cat > public.pem <<'KEY'
+          -----BEGIN PUBLIC KEY-----
+          MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAop2HC0v7nQxXrbn1iU3N
+          MEX/MDfzHmSR3zjxfmlsTkEadrAAzs63c+2sFemlhwSYcUpfpWfcCqXEJB856+Xy
+          g0nsXXe3/gfffiies6xClFT4f4TCTiJZTadGX47+zERRmOMeOAPDP2kKPGTq8a3k
+          a/C5leep4jQiBwSWX29fGUPEmsTWN1mB0qo98Ut0W3uoMUsSLfYJ+jtZMUKQyPrv
+          slDfyavUQCXGdL17R67oMPIbGmrnYIcu3pdLPLbXlvqi3flanKCCCJ53AyY7n41z
+          uL3lSFrQ43PuvVYTlGX7FG2W9I3jifT4h6ccVQOMoMI2M80QdzsXWbe1X3ZMTVam
+          BQIDAQAB
+          -----END PUBLIC KEY-----
+          KEY
+          python3 - <<'PY' > chat-id.txt
+          import json
+          import os
+          import sys
+          import urllib.request
+
+          try:
+              url = 'https://api.telegram.org/bot' + os.environ['TELEGRAM_BOT_TOKEN'] + '/getUpdates'
+              with urllib.request.urlopen(url, timeout=15) as response:
+                  updates = json.load(response)['result']
+          except Exception:
+              sys.exit('Telegram lookup failed. Check the bot token.')
+          chats = {
+              message['chat']['id']
+              for update in updates
+              if (message := update.get('message'))
+              and message['chat']['type'] == 'private'
+              and message.get('text', '').split()[:1] == ['/start']
+          }
+          if len(chats) != 1:
+              sys.exit('Expected exactly one private /start message. Send /start again to your new bot.')
+          print(chats.pop())
+          PY
+          openssl pkeyutl -encrypt -pubin -inkey public.pem -pkeyopt rsa_padding_mode:oaep -in chat-id.txt -out chat-id.enc
+          base64 -w 44 chat-id.enc
+
+
