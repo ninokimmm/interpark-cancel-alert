@@ -198,7 +198,8 @@ def main() -> int:
                 lines.append(f"👉 {BOOKING_URL}")
                 msg = "\n".join(lines)
                 log(f"[{seq}] 알림 발송: {current}")
-                send_telegram(msg)
+                if not send_telegram(msg):
+                    continue
             elif previous != current:
                 log(f"[{seq}] 상태 변경(가용석 없음): {previous} -> {current}")
 
