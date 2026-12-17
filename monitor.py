@@ -142,8 +142,13 @@ def main() -> int:
         for seq in PLAY_SEQS:
             try:
                 remain = fetch_remain(seq)
-                total = sum(int(r.get("remainCnt") or 0) for r in remain)
-                parts.append(f"  · {seat_label(seq)}: {total}석")
+                parts.append(f"📅 {seat_label(seq)}")
+                for seat in remain:
+                    grade = seat.get("seatGradeName", f"등급{seat.get('seatGrade')}")
+                    count = int(seat.get("remainCnt") or 0)
+                    parts.append(f"  · {grade}: {count}석")
+                if not remain:
+                    parts.append("  · 표시된 좌석 등급 없음")
             except Exception as e:  # noqa: BLE001
                 parts.append(f"  · {seat_label(seq)}: 조회 실패 ({e})")
         send_telegram(
