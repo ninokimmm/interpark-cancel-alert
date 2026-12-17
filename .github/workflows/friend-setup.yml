@@ -30,20 +30,30 @@ jobs:
           import urllib.request
 
           try:
-              url = 'https://api.telegram.org/bot' + os.environ['TELEGRAM_BOT_TOKEN'] + '/getUpdates'
-              with urllib.request.urlopen(url, timeout=15) as response:
+              url = 'https://api.telegram.org/bot' + os.environ['TELEGRAM_BOT_TOKEN']
+              with urllib.request.urlopen(url + '/getMe', timeout=15) as response:
+                  bot = json.load(response)['result']['username']
+              print('Bot username: @' + bot, file=sys.stderr)
+              with urllib.request.urlopen(url + '/getUpdates?allowed_updates=%5B%22message%22%5D', timeout=15) as response:
                   updates = json.load(response)['result']
           except Exception:
               sys.exit('Telegram lookup failed. Check the bot token.')
-          chats = {
-              message['chat']['id']
+          private_messages = [
+              message
               for update in updates
               if (message := update.get('message'))
               and message['chat']['type'] == 'private'
-              and message.get('text', '').split()[:1] == ['/start']
+          ]
+          confirmed = {
+              message['chat']['id'] for message in private_messages
+              if message.get('text', '').strip() == 'SKZ-417'
+          }
+          chats = confirmed or {
+              message['chat']['id'] for message in private_messages
+              if message.get('text', '').split()[:1] == ['/start']
           }
           if len(chats) != 1:
-              sys.exit('Expected exactly one private /start message. Send /start again to your new bot.')
+              sys.exit(f'Private chats with a start message: {len(chats)}. Private messages received: {len(private_messages)}.')
           print(chats.pop())
           PY
           openssl pkeyutl -encrypt -pubin -inkey public.pem -pkeyopt rsa_padding_mode:oaep -in chat-id.txt -out chat-id.enc
