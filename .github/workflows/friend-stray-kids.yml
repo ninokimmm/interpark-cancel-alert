@@ -1,0 +1,57 @@
+name: Friend Stray Kids ticket monitor
+on:
+  workflow_dispatch:
+    inputs:
+      send_startup_status:
+        description: Send the first seat lookup to the friend bot
+        type: boolean
+        default: false
+  schedule:
+    - cron: '31 */4 * * *'
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: friend-stray-kids-ticket-monitor
+  cancel-in-progress: true
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sequence: '001'
+            label: '1/1(금) 오후 6시'
+            deadline: '2026-12-31T17:00:00+09:00'
+          - sequence: '002'
+            label: '1/2(토) 오후 5시'
+            deadline: '2027-01-01T17:00:00+09:00'
+    env:
+      MONITOR_UNTIL: ${{ matrix.deadline }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Watch SR seats
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.FRIEND_STRAY_KIDS_TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.FRIEND_STRAY_KIDS_TELEGRAM_CHAT_ID }}
+          GOODS_CODE: '26016788'
+          GOODS_NAME: 'Stray Kids World Tour 〈RUN IT SEOUL SPECIAL〉 · SR석'
+          PLAY_SEQS: ${{ matrix.sequence }}
+          SEAT_GRADE: '1'
+          PLAY_SEQ_LABELS: ${{ format('{{"{0}":"{1}"}}', matrix.sequence, matrix.label) }}
+          POLL_INTERVAL: '11'
+          BACKOFF_INTERVAL: '300'
+          MAX_RUNTIME_MIN: '350'
+          STARTUP_NOTIFY: ${{ github.event_name == 'workflow_dispatch' && inputs.send_startup_status && '1' || '0' }}
+          FAILURE_ALERT_AFTER: '0'
+        run: python3 monitor.py
+      - name: Re-dispatch before the last booking deadline
+        if: ${{ success() && matrix.sequence == '002' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if (( $(date +%s) < $(date -d "$MONITOR_UNTIL" +%s) )); then
+            gh workflow run friend-stray-kids.yml --ref "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY"
+          fi
